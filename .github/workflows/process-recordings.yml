@@ -2,7 +2,7 @@
 # هذا المستودع لا يحمل أي كود: كل شيء يُجلب أثناء التشغيل من المستودعين الخاصين، ولا يُحفظ هنا.
 #   - هوية درر ونسخة دعاة المثبّتة (PIN) وتعديلات درر: من dorar-org/durar-ilmiya (سر DURAR_READ_TOKEN).
 #   - كود العامل: من مستودع دعاة الخاص، بنفس نسخة الموقع الحي (سر DOAT_READ_TOKEN).
-# الأسرار بأسمائها فقط (يضعها المشرف بنفسه): DURAR_READ_TOKEN، DOAT_READ_TOKEN، CLOUDFLARE_API_TOKEN، TELEGRAM_BOT_TOKEN،
+# الأسرار بأسمائها فقط (يضعها المشرف بنفسه): DURAR_READ_TOKEN، DOAT_READ_TOKEN، DURAR_WORKER_SECRET (نفس قيمته في durar-ilmiya)، TELEGRAM_BOT_TOKEN،
 #   GEMINI_API_KEY، (للملفات فوق 20 ميغا) TELEGRAM_API_ID وTELEGRAM_API_HASH، (اختياري) IA_ACCESS_KEY، IA_SECRET_KEY، HF_TOKEN، GEMINI_MODEL.
 # أمان: لا يعمل من طلبات الدمج ولا من النسخ (forks)، ولا يعمل أبدًا والمستودع خاص (لا يأكل دقائق المنظمة).
 # السجلات عامة: لا تُطبع فيها نصوص التفريغ ولا الأسرار (GitHub يخفي الأسرار)، وتظهر عناوين الدروس فقط، وكلها عامة في درر.
@@ -33,12 +33,12 @@ jobs:
     env:
       HAS_TG_APP: ${{ secrets.TELEGRAM_API_ID != '' }}
       HAS_HF: ${{ secrets.HF_TOKEN != '' }}
-      READY: ${{ secrets.DURAR_READ_TOKEN != '' && secrets.DOAT_READ_TOKEN != '' && secrets.CLOUDFLARE_API_TOKEN != '' && secrets.TELEGRAM_BOT_TOKEN != '' && secrets.GEMINI_API_KEY != '' }}
+      READY: ${{ secrets.DURAR_READ_TOKEN != '' && secrets.DOAT_READ_TOKEN != '' && secrets.DURAR_WORKER_SECRET != '' && secrets.TELEGRAM_BOT_TOKEN != '' && secrets.GEMINI_API_KEY != '' }}
     steps:
       - name: المفاتيح موجودة؟
         id: ready
         run: |
-          if [ "$READY" != "true" ]; then echo "::notice::المعالجة تستنى المفاتيح (DURAR_READ_TOKEN، DOAT_READ_TOKEN، CLOUDFLARE_API_TOKEN، TELEGRAM_BOT_TOKEN، GEMINI_API_KEY)"; echo "go=false" >> "$GITHUB_OUTPUT"; else echo "go=true" >> "$GITHUB_OUTPUT"; fi
+          if [ "$READY" != "true" ]; then echo "::notice::المعالجة تستنى المفاتيح (DURAR_READ_TOKEN، DOAT_READ_TOKEN، DURAR_WORKER_SECRET، TELEGRAM_BOT_TOKEN، GEMINI_API_KEY)"; echo "go=false" >> "$GITHUB_OUTPUT"; else echo "go=true" >> "$GITHUB_OUTPUT"; fi
       - uses: actions/checkout@v4
         if: steps.ready.outputs.go == 'true'
         with:
@@ -66,18 +66,12 @@ jobs:
       - name: هوية درر للعامل (الأسماء والمعرّفات)
         if: steps.ready.outputs.go == 'true'
         working-directory: doat
-        env:
-          T: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: |
-          for p in ../durar/doat-patches/*.patch; do [ -f "$p" ] && git apply --binary "$p"; done
+          set -e
           for p in ../durar/doat-patches/*.patch; do [ -f "$p" ] && git apply --binary "$p"; done
           mkdir -p brands && cp -r ../durar/brand brands/durar && cp ../durar/scripts/*.mjs scripts/
           node scripts/brand.mjs durar worker --worker
           node scripts/brand.mjs durar src --worker
-          # نفس سر العامل الذي وضعه النشر في الموقع (مشتق من مفتاح Cloudflare، لا يُطبع).
-          s=$(node -e "console.log(require('crypto').createHmac('sha256', process.env.T).update('site:worker').digest('base64url'))")
-          echo "::add-mask::$s"
-          echo "WORKER_SECRET_DERIVED=$s" >> "$GITHUB_ENV"
       - name: FFmpeg
         if: steps.ready.outputs.go == 'true'
         run: command -v ffmpeg >/dev/null || (sudo apt-get update -q && sudo apt-get install -y -q ffmpeg)
@@ -105,7 +99,8 @@ jobs:
         working-directory: doat
         env:
           DOAT_SITE_URL: https://durar-cherrad.pages.dev
-          DOAT_WORKER_SECRET: ${{ env.WORKER_SECRET_DERIVED }}
+          # سر العامل: نفس قيمة DURAR_WORKER_SECRET في durar-ilmiya (النشر يضعها في الموقع). لا مفتاح Cloudflare هنا.
+          DOAT_WORKER_SECRET: ${{ secrets.DURAR_WORKER_SECRET }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GEMINI_MODEL: ${{ secrets.GEMINI_MODEL }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
