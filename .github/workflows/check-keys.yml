@@ -21,6 +21,14 @@ jobs:
           F: ${{ secrets.DURAR_WORKER_SECRET != '' }}
         run: |
           echo "DURAR_READ_TOKEN: $A، DOAT_READ_TOKEN: $B، TELEGRAM_BOT_TOKEN: $C، GEMINI_API_KEY: $D، TELEGRAM_API_ID: $E، DURAR_WORKER_SECRET: $F"
+      - name: مفاتيح القراءة تشوف المستودعين؟ (رقم الجواب فقط)
+        env:
+          DR: ${{ secrets.DURAR_READ_TOKEN }}
+          DO: ${{ secrets.DOAT_READ_TOKEN }}
+        run: |
+          c() { curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $(printf %s "$1" | tr -d ' \r\n')" -H 'Accept: application/vnd.github+json' "https://api.github.com/repos/$2"; }
+          echo "DURAR_READ_TOKEN على durar-ilmiya: $(c "$DR" dorar-org/durar-ilmiya) (200 = يخدم، 404/401 = ما يشوفوش)"
+          echo "DOAT_READ_TOKEN على مستودع دعاة: $(c "$DO" doat-ila-alkhair-org/doat-ila-alkhair) (200 = يخدم، 404/401 = ما يشوفوش)"
       - name: مفتاح البوت صالح؟ وبصمة سر العامل
         env:
           WS_OVERRIDE: ${{ secrets.DURAR_WORKER_SECRET }}
