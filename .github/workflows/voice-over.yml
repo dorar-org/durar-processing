@@ -18,11 +18,6 @@ jobs:
           (sudo apt-get install -y -q ffmpeg >/dev/null 2>&1 || true)
           pip install -q faster-whisper
           python3 voice-over/check.py "$RUNNER_TEMP/out"
-      - name: سماع ثانٍ
-        if: always()
-        env:
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-        run: python3 voice-over/listen.py "$RUNNER_TEMP/out"
       - name: حفظ في فرع مؤقت
         if: always()
         run: |
