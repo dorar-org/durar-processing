@@ -1,0 +1,35 @@
+# فحص يدوي للمفاتيح: هل كل سر موجود، وهل مفتاح البوت صالح، وبصمة قصيرة لسر العامل المشتق
+# (8 حروف من sha256، لا تكشف شيئًا) لمقارنتها بنفس البصمة في durar-ilmiya. لا يعالج شيئًا ولا يطبع أي قيمة.
+name: check-keys
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  check:
+    if: ${{ github.repository == 'dorar-org/durar-processing' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: المفاتيح (موجود/فارغ فقط)
+        env:
+          A: ${{ secrets.DURAR_READ_TOKEN != '' }}
+          B: ${{ secrets.DOAT_READ_TOKEN != '' }}
+          C: ${{ secrets.TELEGRAM_BOT_TOKEN != '' }}
+          D: ${{ secrets.GEMINI_API_KEY != '' }}
+          E: ${{ secrets.TELEGRAM_API_ID != '' }}
+          F: ${{ secrets.DURAR_WORKER_SECRET != '' }}
+        run: |
+          echo "DURAR_READ_TOKEN: $A، DOAT_READ_TOKEN: $B، TELEGRAM_BOT_TOKEN: $C، GEMINI_API_KEY: $D، TELEGRAM_API_ID: $E، DURAR_WORKER_SECRET: $F"
+      - name: مفتاح البوت صالح؟ وبصمة سر العامل
+        env:
+          WS_OVERRIDE: ${{ secrets.DURAR_WORKER_SECRET }}
+          WS_BOT: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          WS_JS: "const c=require('crypto');const o=String(process.env.WS_OVERRIDE||'').trim();const t=String(process.env.WS_BOT||'').trim();process.stdout.write(o||(t?c.createHmac('sha256',t).update('durar:worker-secret:v1').digest('base64url'):''))"
+        run: |
+          t=$(printf %s "$WS_BOT" | tr -d ' \r\n')
+          if [ -z "$t" ]; then echo "مفتاح البوت: غير موجود"; exit 0; fi
+          ok=$(curl -s "https://api.telegram.org/bot$t/getMe" | jq -r '.ok')
+          echo "مفتاح البوت صالح: $ok"
+          s=$(node -e "$WS_JS"); echo "::add-mask::$s"
+          echo "بصمة سر العامل: $(printf %s "$s" | sha256sum | cut -c1-8)"
