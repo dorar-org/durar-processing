@@ -1,0 +1,28 @@
+# مؤقت، على الفرع claude/voice-over فقط: عينات التعليق الصوتي لفيديو التعريف بدرر.
+name: voice-over
+on:
+  push:
+    branches: [claude/voice-over]
+permissions:
+  contents: write
+jobs:
+  speak:
+    if: ${{ github.repository == 'dorar-org/durar-processing' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: الأصوات
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: python3 voice-over/speak.py "$RUNNER_TEMP/out"
+      - name: مراجعة النطق
+        continue-on-error: true
+        run: |
+          pip install -q faster-whisper
+          python3 voice-over/check.py "$RUNNER_TEMP/out"
+      - name: حفظ في فرع مؤقت
+        run: |
+          mkdir -p "$RUNNER_TEMP/p" && cd "$RUNNER_TEMP/p" && git init -q -b out && cp ../out/* .
+          git add . && git -c user.name=voice-over -c user.email=voice-over@users.noreply.github.com commit -qm "voice samples"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" out:claude/voice-over-out
