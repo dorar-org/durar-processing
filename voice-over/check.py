@@ -1,11 +1,12 @@
-# يعيد تفريغ العينات بـWhisper المفتوح للتأكد من النطق ولأخذ توقيت الكلمات.
-import glob, json, subprocess, sys
+# يفرّغ المزيج القديم والجديد بـWhisper المفتوح: هل المؤثرات تغطي أي كلمة من التعليق؟
+import json, subprocess, sys
 import numpy as np
 from faster_whisper import WhisperModel
+V = 'voice-over/clean/3-sadaltager.flac'; T = sys.argv[1]
+subprocess.run([sys.executable, 'voice-over/audio2.py', '/tmp/old.wav', V], check=True); subprocess.run([sys.executable, 'voice-over/audio3.py', '/tmp/new.wav', V], check=True)
 m = WhisperModel('large-v3', device='cpu', compute_type='int8')
-for f in sorted(glob.glob('voice-over/clean/*.flac')):
-    a = np.frombuffer(subprocess.run(['ffmpeg', '-v', 'error', '-i', f, '-ar', '16000', '-ac', '1', '-f', 's16le', '-'], capture_output=True, check=True).stdout, np.int16).astype(np.float32) / 32768
+for k in ('old', 'new'):
+    a = np.frombuffer(subprocess.run(['ffmpeg', '-v', 'error', '-i', f'/tmp/{k}.wav', '-ar', '16000', '-ac', '1', '-f', 's16le', '-'], capture_output=True, check=True).stdout, np.int16).astype(np.float32) / 32768
     seg, info = m.transcribe(a, language='ar', word_timestamps=True, beam_size=5, condition_on_previous_text=False)
-    out = [{'s': round(s.start, 2), 'e': round(s.end, 2), 'text': s.text.strip(), 'words': [[w.word.strip(), round(w.start, 2), round(w.end, 2), round(w.probability, 2)] for w in s.words]} for s in seg]
-    json.dump({'duration': info.duration, 'segments': out}, open(sys.argv[1] + '/' + f.split('/')[-1][:-5] + '.json', 'w'), ensure_ascii=False, indent=1)
-    print(f, round(info.duration, 1), 's'); [print('  ', o['s'], o['text']) for o in out]
+    w = [[x.word.strip(), round(x.start, 2), round(x.probability, 2)] for s in seg for x in s.words]
+    json.dump(w, open(f'{T}/mix-{k}.json', 'w'), ensure_ascii=False); print(k, ' '.join(x[0] for x in w))

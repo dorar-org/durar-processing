@@ -16,7 +16,7 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/out"
           (sudo apt-get install -y -q ffmpeg >/dev/null 2>&1 || true)
-          pip install -q faster-whisper
+          pip install -q faster-whisper numpy scipy
           python3 voice-over/check.py "$RUNNER_TEMP/out"
       - name: حفظ في فرع مؤقت
         if: always()
