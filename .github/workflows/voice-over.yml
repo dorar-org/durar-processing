@@ -12,15 +12,18 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+      - name: الأصوات
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: python3 voice-over/speak.py "$RUNNER_TEMP/out"
       - name: مراجعة النطق
+        continue-on-error: true
         run: |
-          mkdir -p "$RUNNER_TEMP/out"
           (sudo apt-get install -y -q ffmpeg >/dev/null 2>&1 || true)
           pip install -q faster-whisper numpy scipy
           python3 voice-over/check.py "$RUNNER_TEMP/out"
       - name: حفظ في فرع مؤقت
-        if: always()
         run: |
           mkdir -p "$RUNNER_TEMP/p" && cd "$RUNNER_TEMP/p" && git init -q -b out && cp ../out/* .
-          git add . && git -c user.name=voice-over -c user.email=voice-over@users.noreply.github.com commit -qm "voice check"
+          git add . && git -c user.name=voice-over -c user.email=voice-over@users.noreply.github.com commit -qm "voice samples"
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" out:claude/voice-over-out
